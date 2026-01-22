@@ -1,0 +1,145 @@
+﻿@page "/Account/ManageUser/{userid}"
+@using System.Security.Claims
+@using System.ComponentModel.DataAnnotations
+
+@attribute [Authorize(Policy = "Admin")]
+@inject UserManager<ApplicationUser> UserManager
+@inject NavigationManager NavigationManager
+
+<h3>ManageUser</h3>
+<br />
+
+@if (_viewModel == null)
+{
+    <p><em>Loading...</em></p>
+}
+else if (_user == null)
+{
+    <div class="alert alert-danger" role="alert">
+        User not found.
+    </div>
+}
+else
+{
+    <EditForm FormName="formManagerUser" Model="_viewModel" OnValidSubmit="SaveUser">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <div class="form-group">
+            <label for="email" class="form-label">Email</label>
+            <input id="email" type="text" class="form-control" readonly value="@_viewModel.Email" />
+        </div>
+        <div class="form-group">
+            <label for="dp" class="form-label">Department</label>
+            <InputSelect id="dp" class="form-control" @bind-Value="_viewModel.Department">
+                <option></option>
+                @if (_viewModel.Department == "Administration")
+                {
+                    <option value="Administration" selected>Admin</option>
+                }
+                else
+                {
+                    <option value="Administration">Admin</option>
+                }
+                @if (_viewModel.Department == "InventoryManagement")
+                {
+                    <option value="InventoryManagement" selected>Inventory Management</option>
+                }
+                else
+                {
+                    <option value="InventoryManagement">Inventory Management</option>
+                }
+                @if (_viewModel.Department == "Sales")
+                {
+                    <option value="Sales" selected>Sales</option>
+                }
+                else
+                {
+                    <option value="Sales">Sales</option>
+                }
+                @if (_viewModel.Department == "Purchasing")
+                {
+                    <option value="Purchasing" selected>Purchasing</option>
+                }
+                else
+                {
+                    <option value="Purchasing">Purchasing</option>
+                }
+                @if (_viewModel.Department == "ProductionManagement")
+                {
+                    <option value="ProductionManagement" selected>Production Management</option>
+                }
+                else
+                {
+                    <option value="ProductionManagement">Production Management</option>
+                }
+            </InputSelect>
+        </div>
+        <br />
+        <button type="submit" class="btn btn-primary">Save</button>
+        <a href="/account/manageusers" class="btn btn-primary">Cancel</a>
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public string? UserId { get; set; }
+
+    private const string cstrDepartment = "Department";
+    private ApplicationUser? _user;
+    private Claim? _departmentClaim;
+    private bool _userHasDepartment = true;
+
+    [SupplyParameterFromForm]
+    private ManageUserViewModel? _viewModel { get; set; }
+
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _user = UserManager.Users.FirstOrDefault(u => u.Id == UserId);
+        if (_user == null)
+        {
+            return;
+        }
+
+        var claims = await UserManager.GetClaimsAsync(_user);
+        _departmentClaim = claims.FirstOrDefault(c => c.Type == cstrDepartment);
+
+        if (_departmentClaim == null)
+        {
+            _userHasDepartment = false;
+            _departmentClaim = new Claim(cstrDepartment, string.Empty);
+        }
+
+        _viewModel ??= new ManageUserViewModel
+        {
+            Email = _user.Email,
+            Department = _departmentClaim.Value
+        };
+    }
+
+    private async Task SaveUser()
+    {
+        if (_user == null || _viewModel == null)
+        {
+            return;
+        }
+
+        if (_userHasDepartment)
+        {
+            await UserManager.ReplaceClaimAsync(_user, _departmentClaim!, new Claim(cstrDepartment, _viewModel?.Department ?? string.Empty));
+        }
+        else
+        {
+            await UserManager.AddClaimAsync(_user, new Claim(cstrDepartment, _viewModel?.Department ?? string.Empty));
+        }
+        NavigationManager.NavigateTo("/account/manageusers");
+    }
+
+    public class ManageUserViewModel
+    {
+        public string? Email { get; set; }
+
+        [Required]
+        public string? Department { get; set; }
+    }
+}

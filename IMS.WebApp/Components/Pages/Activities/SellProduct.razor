@@ -1,0 +1,107 @@
+@page "/sell"
+@attribute [Authorize(Policy = "Sales")]
+
+@rendermode InteractiveServer
+@using static IMS.WebApp.Components.Controls.Common.AutoCompleteComponent
+@inject AuthenticationStateProvider AuthStateProvider
+@inject IJSRuntime JSRuntime
+@inject IViewProductsByNameUseCase ViewProductsByNameUseCase
+@inject IViewProductByIdUseCase ViewProductByIdUseCase
+@inject ISellProductUseCase SellProductUseCase
+
+<h3>Sell Product</h3>
+<br />
+<EditForm id="sell-form" Model="_sellViewModel" OnValidSubmit="Sell">
+    <DataAnnotationsValidator></DataAnnotationsValidator>
+    <ValidationSummary></ValidationSummary>
+
+    <div class="form-group">
+        <label id="po">Production #</label>
+        <InputText id="po" class="form-control" @bind-Value="_sellViewModel.SalesOrderNumber"></InputText>
+    </div>
+    <br />
+    <div class="card">
+        <div class="card-body">
+            <div class="form-group">
+                <AutoCompleteComponent Label="Product to Sell"
+                                       SearchFunction="SearchProduct"
+                                       OnItemSelected="HandleItemSelected"></AutoCompleteComponent>
+            </div>
+        </div>
+    </div>
+    <br />
+    <div class="form-group">
+        <label id="qty">Quantity</label>
+        <InputNumber id="qty" class="form-control" @bind-Value="_sellViewModel.QuantityToSell"></InputNumber>
+    </div>
+    <div class="form-group">
+        <label id="price">Unit Price</label>
+        <InputNumber id="price" class="form-control" @bind-Value="_sellViewModel.UnitPrice"></InputNumber>
+    </div>
+    <br />
+    <button type="submit" class="btn btn-primary">Sell</button>
+</EditForm>
+
+@code {
+    private SellViewModel _sellViewModel = new();
+    private Product? _selectedProduct;
+    private AuthenticationState? authState;
+
+    protected override async Task OnInitializedAsync()
+    {
+        authState = await AuthStateProvider.GetAuthenticationStateAsync();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        base.OnAfterRender(firstRender);
+
+        if (firstRender)
+        {
+            JSRuntime.InvokeVoidAsync("preventFormSubmission", "sell-form");
+        }
+    }
+
+    private async Task<List<ItemViewModel>?> SearchProduct(string name)
+    {
+        var list = await ViewProductsByNameUseCase.ExecuteAsync(name);
+
+        return list?.Select(x => new ItemViewModel
+        {
+            Id = x.ProductId,
+            Name = x.ProductName
+        }).ToList();
+    }
+
+    private async Task HandleItemSelected(ItemViewModel item)
+    {
+        _selectedProduct = await ViewProductByIdUseCase.ExecuteAsync(item.Id);
+        _sellViewModel.ProductId = item.Id;
+        _sellViewModel.Product = _selectedProduct;
+
+        if (_selectedProduct != null)
+        {
+            _sellViewModel.UnitPrice = _selectedProduct.Price;
+        }
+    }
+
+    private async Task Sell()
+    {
+        string userName = string.Empty;
+        if (authState?.User?.Identity?.IsAuthenticated ?? false)
+        {
+            userName = authState.User.Identity.Name ?? string.Empty;
+
+            await SellProductUseCase.ExecuteAsync(
+                _sellViewModel.SalesOrderNumber,
+                _selectedProduct!,
+                _sellViewModel.QuantityToSell,
+                _sellViewModel.UnitPrice,
+                userName
+            );
+
+            _sellViewModel = new SellViewModel();
+            _selectedProduct = null;
+        }
+    }
+}

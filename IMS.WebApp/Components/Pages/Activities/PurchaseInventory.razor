@@ -1,0 +1,104 @@
+@page "/purchase"
+@attribute [Authorize(Policy = "Purchasers")]
+
+@using static IMS.WebApp.Components.Controls.Common.AutoCompleteComponent
+@rendermode InteractiveServer
+@inject AuthenticationStateProvider AuthStateProvider
+@inject  IJSRuntime JSRuntime
+@inject IViewInventoriesByNameUseCase ViewInventoriesByNameUseCase
+@inject IViewInventoryByIdUseCase ViewInventoryByIdUseCase
+@inject IPurchaseInventoryUseCase PurchaseInventoryUseCase
+
+<h3>Purchase Inventory</h3>
+<br/>
+
+<EditForm id="purchase-form" Model="_purchaseViewModel" OnValidSubmit="Purchase">
+    <DataAnnotationsValidator></DataAnnotationsValidator>
+    <ValidationSummary></ValidationSummary>
+
+    <div class="form-group">
+        <label id="po">Purchase Order #</label>
+        <InputText id="po" class="form-control" @bind-Value="_purchaseViewModel.PONumber"></InputText>
+    </div>
+    <br/>
+    <div class="card">
+        <div class="card-body">
+            <div class="form-group">
+                <AutoCompleteComponent
+                    Label="Inventory to Purchase"
+                    SearchFunction="SearchInventory"
+                    OnItemSelected="HandleItemSelected"></AutoCompleteComponent>
+                @if (_purchaseViewModel.InventoryPrice > 0)
+                {
+                    <text>Price:</text>
+                    @_purchaseViewModel.InventoryPrice.ToString("c")
+                }
+            </div>
+        </div>
+    </div>
+    <br/>
+    <div class="form-group">
+        <label id="qty">Quantity</label>
+        <InputNumber id="qty" class="form-control" @bind-Value="_purchaseViewModel.QuantityToPurchase"></InputNumber>
+    </div>
+    <br/>
+    <button type="submit" class="btn btn-primary">Purchase</button>
+</EditForm>
+
+@code {
+    private PurchaseViewModel _purchaseViewModel = new();
+    private Inventory? _selectedInventory;
+    private AuthenticationState? authState;
+
+    protected override async Task OnInitializedAsync()
+    {
+        authState = await AuthStateProvider.GetAuthenticationStateAsync();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        base.OnAfterRender(firstRender);
+
+        if (firstRender)
+        {
+            JSRuntime.InvokeVoidAsync("preventFormSubmission", "purchase-form");
+        }
+    }
+
+    private async Task<List<ItemViewModel>?> SearchInventory(string name)
+    {
+        var list = await ViewInventoriesByNameUseCase.ExecuteAsync(name);
+
+        return list?.Select(x => new ItemViewModel
+        {
+            Id = x.InventoryId,
+            Name = x.InventoryName
+        }).ToList();
+    }
+
+    private async Task HandleItemSelected(ItemViewModel item)
+    {
+        _purchaseViewModel.InventoryId = item.Id;
+        _selectedInventory = await ViewInventoryByIdUseCase.ExecuteAsync(item.Id);
+        _purchaseViewModel.InventoryPrice = _selectedInventory?.Price ?? 0;
+    }
+
+    private async Task Purchase()
+    {
+        string userName = string.Empty;
+        if (authState?.User?.Identity?.IsAuthenticated ?? false)
+        {
+            userName = authState.User.Identity.Name ?? string.Empty;
+
+            await PurchaseInventoryUseCase.ExecuteAsync(
+                _purchaseViewModel.PONumber,
+                _selectedInventory!,
+                _purchaseViewModel.QuantityToPurchase,
+                userName
+            );
+
+            _purchaseViewModel = new PurchaseViewModel();
+            _selectedInventory = null;
+        }
+    }
+}

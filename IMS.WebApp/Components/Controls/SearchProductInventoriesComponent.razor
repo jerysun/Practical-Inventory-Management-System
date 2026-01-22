@@ -1,0 +1,52 @@
+@inject IViewInventoriesByNameUseCase ViewInventoriesByNameUseCase
+
+<div class="input-group">
+    <input
+        class="form-control"
+        placeholder="Type something to search"
+        @bind-value="searchFilter" @bind-value:event="oninput">
+    <button type="button" class="btn-success input-group-text" @onclick="HandleSearch">Search</button>
+</div>
+@if (_inventories is not null && _inventories.Count > 0)
+{
+    <div class="search-result">
+        <ul>
+            @foreach(var inv in _inventories)
+            {
+                <li @key="inv.InventoryId" @onclick="async () => { await HandleSelectInventory(inv); }">@inv.InventoryName</li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public EventCallback<Inventory> OnInventorySelected { get; set; }
+
+    private string _searchFilter = string.Empty;
+
+    private string searchFilter
+    {
+        get => _searchFilter;
+        set {
+            _searchFilter = value;
+            HandleSearch();
+        }
+    }
+
+    private List<Inventory> _inventories = [];
+
+    private async Task HandleSearch()
+    {
+        await Task.Delay(1000); // simulate a true DB access
+        _inventories = ((await ViewInventoriesByNameUseCase.ExecuteAsync(searchFilter))!).ToList();
+        StateHasChanged();
+    }
+
+    private async Task HandleSelectInventory(Inventory inventory)
+    {
+        await OnInventorySelected.InvokeAsync(inventory);
+        _inventories.Clear();
+    }
+
+}

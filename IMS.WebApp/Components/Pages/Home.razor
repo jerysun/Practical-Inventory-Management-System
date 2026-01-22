@@ -1,0 +1,27 @@
+﻿@page "/"
+
+@inject IViewInventoriesByNameUseCase ViewInventoriesByNameUseCase
+
+<PageTitle>Test Page</PageTitle>
+<br/>
+<br/>
+
+<ul>
+    @if (_inventories is not null && _inventories.Count > 0)
+    {
+        foreach (var inv in _inventories)
+        {
+            <li>@inv.InventoryName</li>
+        }
+    }
+</ul>
+
+@code {
+
+    private List<Inventory>? _inventories;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _inventories = ((await ViewInventoriesByNameUseCase!.ExecuteAsync())!).ToList();
+    }
+}

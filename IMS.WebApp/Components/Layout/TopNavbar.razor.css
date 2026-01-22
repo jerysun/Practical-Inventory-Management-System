@@ -1,0 +1,20 @@
+.dropdown-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: transparent;
+    z-index: 1000;
+}
+
+.navbar-item.dropdown {
+    position: relative;
+    z-index: 1001;
+}
+
+/* Ensure the dropdown menu itself is also properly positioned if needed, 
+   but being a child of .navbar-item.dropdown should be enough */
+.dropdown-menu.show {
+    z-index: 1002;
+}

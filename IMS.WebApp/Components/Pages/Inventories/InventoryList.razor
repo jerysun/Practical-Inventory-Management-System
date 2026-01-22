@@ -1,0 +1,23 @@
+@page "/inventories"
+@using IMS.WebApp.Components.Controls
+@attribute [Authorize(Policy = "Inventory")]
+
+<h3>InventoryList</h3>
+<br/>
+<br/>
+<SearchComponent OnSearch="HandleSearch"></SearchComponent>
+<br/>
+
+<InventoryListComponent SearchInventoryFilter="@InventoryNameToSearch"></InventoryListComponent>
+<br/>
+<br/>
+<a href="/addinventory" class="btn btn-primary">Add Inventory</a>
+
+@code {
+    private string? InventoryNameToSearch { get; set; } = string.Empty;
+
+    private void HandleSearch(string searchFilter)
+    {
+        InventoryNameToSearch = searchFilter;
+    }
+}
